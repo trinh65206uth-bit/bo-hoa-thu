@@ -5,63 +5,19 @@
 
   // --- App State ---
   const STATIC_MODE = Boolean(window.__STATIC_MODE__);
-  let cfg = window.__BOUQUET_CONFIG__;
-  const moods = window.__MOODS__ || [];
-  const moodMap = window.__MOOD_MAP__ || {};
-
-  function decodeStaticGiftHash() {
-    if (!STATIC_MODE) return;
-    const hash = window.location.hash || "";
-    if (!hash.startsWith("#g=")) return;
-    try {
-      const b64 = hash.slice(3).replace(/-/g, "+").replace(/_/g, "/");
-      const bin = atob(b64);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const data = JSON.parse(new TextDecoder().decode(bytes));
-      if (data && typeof data === "object") {
-        if (data.n) cfg.name = String(data.n).slice(0, 20);
-        if (data.r) cfg.recipient = String(data.r).slice(0, 60);
-        if (data.st) cfg.subtitle = String(data.st).slice(0, 120);
-        if (data.sg) cfg.signature = String(data.sg).slice(0, 60);
-        if (data.l) cfg.letter = String(data.l).slice(0, 1200);
-        if (data.m && moodMap[data.m]) cfg.mood = moodMap[data.m];
-      }
-    } catch {
-      // Fallback to default bouquet
-    }
-  }
-
-  function encodeStaticGiftUrl(payload) {
-    const compact = {
-      n: payload.name,
-      r: payload.recipient,
-      st: payload.subtitle,
-      sg: payload.signature,
-      l: payload.letter,
-      m: payload.mood,
-    };
-    const bytes = new TextEncoder().encode(JSON.stringify(compact));
-    let bin = "";
-    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-    const token = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    return `${window.location.origin}${window.location.pathname}#g=${token}`;
-  }
-
-  decodeStaticGiftHash();
-  let selectedMoodId = cfg.mood.id;
+  const cfg = window.__BOUQUET_CONFIG__;
 
   let bouquetCount = 0;
   let butterflyCount = 0;
 
-  // Camera & Smooth 3D Physics
+  // Camera & Smooth 3D Physics (generous heroic framing without top header!)
   const cam = {
-    zoom: 0.88,
-    targetZoom: 0.88,
+    zoom: 0.95,
+    targetZoom: 0.95,
     panX: 0.0,
-    panY: 0.03,
+    panY: -0.02,
     targetPanX: 0.0,
-    targetPanY: 0.03,
+    targetPanY: -0.02,
     rotX: 0.0,
     rotY: 0.0,
     targetRotX: 0.0,
@@ -105,11 +61,7 @@
 
   // DOM References
   const canvas = document.getElementById("bouquetCanvas");
-  const cinemaHeader = document.getElementById("cinemaHeader");
-  const heroEyebrowText = document.getElementById("heroEyebrowText");
-  const heroRecipient = document.getElementById("heroRecipient");
-  const heroSubtitle = document.getElementById("heroSubtitle");
-
+  const bgMusic = document.getElementById("bgMusic");
   const btnZoom = document.getElementById("btnZoom");
   const btnZoomLabel = document.getElementById("btnZoomLabel");
   const btnReplay = document.getElementById("btnReplay");
@@ -120,25 +72,7 @@
   const iconAudioOff = document.getElementById("iconAudioOff");
   const iconAudioOn = document.getElementById("iconAudioOn");
   const btnSave = document.getElementById("btnSave");
-  const btnStudio = document.getElementById("btnStudio");
-
   const letterDialog = document.getElementById("letterDialog");
-  const letterCrestChar = document.getElementById("letterCrestChar");
-  const letterHeading = document.getElementById("letterHeading");
-  const letterBody = document.getElementById("letterBody");
-  const letterSignature = document.getElementById("letterSignature");
-  const letterNameTag = document.getElementById("letterNameTag");
-
-  const studioDialog = document.getElementById("studioDialog");
-  const studioForm = document.getElementById("studioForm");
-  const inputName = document.getElementById("inputName");
-  const inputRecipient = document.getElementById("inputRecipient");
-  const inputSignature = document.getElementById("inputSignature");
-  const inputSubtitle = document.getElementById("inputSubtitle");
-  const inputLetter = document.getElementById("inputLetter");
-  const moodGrid = document.getElementById("moodGrid");
-  const shareLinkOutput = document.getElementById("shareLinkOutput");
-  const btnCopyShare = document.getElementById("btnCopyShare");
   const toastEl = document.getElementById("toast");
 
   function clamp(v, lo, hi) {
@@ -155,76 +89,102 @@
     }, 2800);
   }
 
-  // --- Soft Procedural Music Box (Web Audio API) ---
-  const soundEngine = {
-    ctx: null,
-    enabled: false,
-    timer: null,
-    step: 0,
-    melody: [
-      349.23, 440.0, 523.25, 659.25, 587.33, 523.25, 440.0, 392.0,
-      293.66, 349.23, 440.0, 587.33, 523.25, 440.0, 392.0, 349.23,
-    ],
-    ensure() {
-      if (!this.ctx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return null;
-        this.ctx = new AC();
-      }
-      if (this.ctx.state === "suspended") this.ctx.resume();
-      return this.ctx;
+  // --- Uploaded Song Audio Player (trimmed cleanly from 00:13 onward, seamless loop from 00:13) ---
+  const MUSIC_START_SEC = 13.0;
+  const musicPlayer = {
+    playing: false,
+    userPaused: false,
+    fadeRaf: 0,
+    syncUI() {
+      btnAudio.setAttribute("aria-pressed", String(this.playing));
+      iconAudioOff.hidden = this.playing;
+      iconAudioOn.hidden = !this.playing;
+      btnAudioLabel.textContent = this.playing ? "Đang phát" : "Bật nhạc";
     },
-    pluck(freq, vol = 0.048, dur = 2.1) {
-      if (!this.enabled) return;
-      const ac = this.ensure();
-      if (!ac) return;
-      const t = ac.currentTime;
-      const o1 = ac.createOscillator();
-      const o2 = ac.createOscillator();
-      const g = ac.createGain();
-      const g2 = ac.createGain();
-      const f = ac.createBiquadFilter();
-      o1.type = "triangle";
-      o1.frequency.setValueAtTime(freq, t);
-      o2.type = "sine";
-      o2.frequency.setValueAtTime(freq * 2, t);
-      f.type = "lowpass";
-      f.frequency.setValueAtTime(2500, t);
-      f.frequency.exponentialRampToValueAtTime(600, t + dur);
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(vol, t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      g2.gain.setValueAtTime(0.22, t);
-      o1.connect(f);
-      o2.connect(g2);
-      g2.connect(f);
-      f.connect(g);
-      g.connect(ac.destination);
-      o1.start(t);
-      o2.start(t);
-      o1.stop(t + dur + 0.05);
-      o2.stop(t + dur + 0.05);
+    ensureStartOffset() {
+      if (!bgMusic || bgMusic.readyState < 1) return;
+      if (bgMusic.currentTime < MUSIC_START_SEC - 0.15) {
+        try {
+          bgMusic.currentTime = MUSIC_START_SEC;
+        } catch {
+          // Will retry on loadedmetadata/playing
+        }
+      }
+    },
+    fadeIn(targetVol = 0.88, ms = 450) {
+      if (!bgMusic) return;
+      cancelAnimationFrame(this.fadeRaf);
+      const t0 = performance.now();
+      bgMusic.volume = 0.02;
+      const step = (now) => {
+        if (!this.playing) return;
+        const p = clamp((now - t0) / ms, 0, 1);
+        bgMusic.volume = 0.02 + (targetVol - 0.02) * p;
+        if (p < 1) this.fadeRaf = requestAnimationFrame(step);
+      };
+      this.fadeRaf = requestAnimationFrame(step);
+    },
+    async play(fromAutoUnlock = false) {
+      if (!bgMusic) return false;
+      try {
+        this.ensureStartOffset();
+        await bgMusic.play();
+        this.ensureStartOffset();
+        this.playing = true;
+        this.userPaused = false;
+        this.fadeIn();
+        this.syncUI();
+        return true;
+      } catch {
+        if (!fromAutoUnlock) {
+          showToast("Chạm lại nút Bật nhạc để nghe bài hát nhé");
+        }
+        return false;
+      }
+    },
+    pause() {
+      if (!bgMusic) return;
+      cancelAnimationFrame(this.fadeRaf);
+      bgMusic.pause();
+      this.playing = false;
+      this.userPaused = true;
+      this.syncUI();
     },
     toggle() {
-      this.enabled = !this.enabled;
-      if (this.enabled) {
-        this.ensure();
-        this.pluck(523.25, 0.055, 2.0);
-        clearInterval(this.timer);
-        this.timer = setInterval(() => {
-          if (!this.enabled || document.hidden) return;
-          const n = this.melody[this.step % this.melody.length];
-          this.pluck(n, 0.032, 2.3);
-          if (this.step % 4 === 0) this.pluck(n * 0.5, 0.025, 2.9);
-          this.step += 1;
-        }, 900);
-      } else {
-        clearInterval(this.timer);
-      }
-      btnAudio.setAttribute("aria-pressed", String(this.enabled));
-      iconAudioOff.hidden = this.enabled;
-      iconAudioOn.hidden = !this.enabled;
-      btnAudioLabel.textContent = this.enabled ? "Đang phát" : "Nhạc dịu";
+      if (this.playing) this.pause();
+      else this.play(false);
+    },
+    initAutoplay() {
+      if (!bgMusic) return;
+      bgMusic.addEventListener("loadedmetadata", () => this.ensureStartOffset());
+      bgMusic.addEventListener("playing", () => {
+        this.ensureStartOffset();
+        this.playing = true;
+        this.syncUI();
+      });
+      bgMusic.addEventListener("pause", () => {
+        this.playing = false;
+        this.syncUI();
+      });
+      // Loop cleanly back to 00:13 (skipping the 0-13s intro forever)
+      bgMusic.addEventListener("ended", () => {
+        if (this.userPaused) return;
+        try {
+          bgMusic.currentTime = MUSIC_START_SEC;
+        } catch {}
+        bgMusic.play().catch(() => {});
+      });
+      // Attempt instant playback; if browser requires a gesture first, start cleanly on first tap
+      this.play(true).then((started) => {
+        if (started) return;
+        const unlock = (ev) => {
+          if (this.userPaused || this.playing) return;
+          if (ev.target && btnAudio.contains(ev.target)) return;
+          this.play(true);
+        };
+        window.addEventListener("pointerdown", unlock, { once: true });
+        window.addEventListener("keydown", unlock, { once: true });
+      });
     },
   };
 
@@ -265,7 +225,6 @@
       fontSize -= 4;
     }
 
-    // Crisp luminous editorial calligraphy (zero smeared blob!)
     c.save();
     c.shadowColor = "rgba(255, 255, 255, 0.55)";
     c.shadowBlur = 6;
@@ -285,7 +244,7 @@
     const count = view.getUint32(0, true);
     const pos = new Float32Array(count * 3);
     const col = new Float32Array(count * 3);
-    const meta = new Float32Array(count * 3); // size, delay, lod
+    const meta = new Float32Array(count * 3);
 
     let offset = 4;
     for (let i = 0; i < count; i++) {
@@ -377,7 +336,7 @@
     ${PRECISION_HEADER}
     attribute vec3 aPos;
     attribute vec3 aColor;
-    attribute vec3 aMeta; // size, delay, lod
+    attribute vec3 aMeta;
 
     uniform float uTime;
     uniform float uBuild;
@@ -402,8 +361,6 @@
       float delay = aMeta.y;
       float lod = aMeta.z;
 
-      // Stratified Grid LOD: at 1x ALL 72k silky dots show; as user zooms in,
-      // dense filler particles fade smoothly away so surviving "Thư" words never clutter!
       float fillerFade = 1.0 - smoothstep(1.22, 2.05, uZoom) * step(0.46, lod);
       float midFade = 1.0 - smoothstep(1.55, 2.45, uZoom) * step(0.18, lod);
       float lodVis = fillerFade * midFade;
@@ -418,7 +375,6 @@
         return;
       }
 
-      // Hypnotic bottom-to-top swirling stardust assembly
       float localT = clamp((uBuild - delay * 3.55) / 1.85, 0.0, 1.0);
       float ease = 1.0 - pow(1.0 - localT, 3.6);
       float inv = 1.0 - ease;
@@ -438,11 +394,9 @@
       pos.z = mix(pos.z, rotXZ.y, inv * 0.72);
       pos.y += sin(inv * 3.14159) * (0.11 + seed * 0.12);
 
-      // Gentle living velvet shimmer
       pos.x += sin(uTime * 1.05 + pos.y * 3.4 + seed * 6.283) * 0.0028 * ease;
       pos.y += cos(uTime * 0.92 + pos.x * 3.0 + seed * 6.283) * 0.0024 * ease;
 
-      // Soft interactive magnetic ripple under cursor / finger
       vec2 toPtr = pos.xy - uPointer;
       float dPtr = length(toPtr);
       float ptrPush = smoothstep(0.18, 0.0, dPtr) * uPointerStrength * ease;
@@ -451,7 +405,6 @@
         pos.z += ptrPush * 0.07;
       }
 
-      // Click/Tap expanding luminous shimmer ring
       float ripGlow = 0.0;
       if (uRipple.w > 0.5) {
         float rDist = length(pos.xy - uRipple.xy);
@@ -461,7 +414,6 @@
         ripGlow = band;
       }
 
-      // Smooth 3D perspective camera orbit
       float cy = cos(uRot.x);
       float sy = sin(uRot.x);
       float cx = cos(uRot.y);
@@ -479,9 +431,7 @@
 
       gl_Position = vec4(proj, clamp(0.5 - rPos.z * 0.45, 0.0, 1.0), 1.0);
 
-      // Seamless morph from velvety HD stipple at 1x -> razor-sharp "Thư" calligraphy on zoom
       float wordMix = smoothstep(1.18, 2.10, uZoom);
-      // Also briefly morph hero particles into sparkling "Thư" wisps while swirling up!
       float riseWord = step(lod, 0.16) * clamp(inv * 1.6, 0.0, 0.85);
       vWordMix = max(wordMix, riseWord);
 
@@ -528,7 +478,6 @@
       }
 
       col = mix(col, vec3(1.0, 0.94, 0.98), vSpark * 0.55);
-      // Slight luminance lift in macro word mode so every "Thư" shines crisply on pitch black
       float boost = mix(1.04, 1.18, vWordMix);
       gl_FragColor = vec4(col * boost, a * vAlpha);
     }
@@ -721,11 +670,11 @@
   let dpr = 1;
 
   function getBaseZoom() {
-    return viewW / Math.max(1, viewH) > 1.1 ? 0.87 : 0.96;
+    return viewW / Math.max(1, viewH) > 1.1 ? 0.95 : 0.98;
   }
 
   function getBasePanY() {
-    return viewW / Math.max(1, viewH) > 1.1 ? 0.04 : -0.01;
+    return viewW / Math.max(1, viewH) > 1.1 ? -0.02 : -0.02;
   }
 
   function resize() {
@@ -831,7 +780,6 @@
 
   // --- Main 60 FPS Render Loop ---
   let lastFrameSec = performance.now() * 0.001;
-  let headerShown = false;
 
   function renderFrame(nowMs) {
     const nowSec = nowMs * 0.001;
@@ -839,8 +787,6 @@
     lastFrameSec = nowSec;
 
     const buildSec = reducedMotion ? BUILD_TOTAL_SEC : nowSec - buildStartSec;
-    if (!headerShown && buildSec > 2.2) headerShown = true;
-    cinemaHeader.classList.toggle("is-visible", headerShown && cam.zoom < 1.38);
 
     const k = Math.min(1.0, dt * 6.2);
     cam.zoom += (cam.targetZoom - cam.zoom) * k;
@@ -857,7 +803,6 @@
 
     updateButterflyAndTrail(nowSec, dt);
 
-    // Pure deep jet-black void (#000000)
     gl.clearColor(0.0, 0.0, 0.0, 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.BLEND);
@@ -865,7 +810,6 @@
 
     const aspect = viewW / viewH;
     const minDim = Math.min(viewW, viewH);
-    // Silky velvet seamless coverage at 1x -> crisp spaced calligraphy words on zoom!
     const dotScale = clamp((minDim / 780) * 6.45 * dpr, 4.0 * dpr, 8.8 * dpr);
     const wordScale = clamp((minDim / 780) * 12.2 * dpr, 7.6 * dpr, 18.0 * dpr);
 
@@ -877,7 +821,6 @@
     const ripAge = nowSec - ripple.startSec;
     const ripActive = ripAge >= 0 && ripAge < 2.2 ? 1.0 : 0.0;
 
-    // 1. Render Bouquet (~72,000 HD particles)
     if (bouquetCount > 0) {
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.useProgram(bouquetProg);
@@ -904,7 +847,6 @@
       gl.drawArrays(gl.POINTS, 0, bouquetCount);
     }
 
-    // 2. Render Cyan Stardust Trail + Velvety 3D Blue Morpho Butterfly
     if (butterflyCount > 0) {
       gl.useProgram(butterflyProg);
       const flapAngle = reducedMotion ? 0.30 : Math.sin(nowSec * 11.2) * 0.80 + 0.16;
@@ -925,7 +867,6 @@
       gl.uniform1f(gl.getUniformLocation(butterflyProg, "uFlapAngle"), flapAngle);
       gl.uniform1f(gl.getUniformLocation(butterflyProg, "uBfHue"), cfg.mood.butterfly_hue || 0.0);
 
-      // Gossamer stardust wake (soft additive glow)
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
       gl.uniform1f(gl.getUniformLocation(butterflyProg, "uIsTrail"), 1.0);
       gl.bindBuffer(gl.ARRAY_BUFFER, trailBuf.pos);
@@ -937,7 +878,6 @@
       bindTriAttrs(butterflyProg, trailBuf);
       gl.drawArrays(gl.POINTS, 0, MAX_TRAIL);
 
-      // Velvety Blue Morpho wings (crisp non-clipped sapphire/cyan shading!)
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.uniform1f(gl.getUniformLocation(butterflyProg, "uIsTrail"), 0.0);
       bindTriAttrs(butterflyProg, butterflyBuf);
@@ -947,14 +887,13 @@
     requestAnimationFrame(renderFrame);
   }
 
-  // --- Clean Tactile Interactions (ZERO flower popup cards!) ---
+  // --- Clean Tactile Interactions ---
   function isOverBow(wx, wy) {
     return cfg.bow && Math.hypot(wx - cfg.bow.x, wy - cfg.bow.y) <= cfg.bow.r;
   }
 
   function openLetterModal() {
     letterDot.classList.add("is-read");
-    if (soundEngine.enabled) soundEngine.pluck(659.25, 0.055, 2.0);
     if (!letterDialog.open) letterDialog.showModal();
   }
 
@@ -1059,7 +998,6 @@
       ripple.y = w.y;
       ripple.startSec = performance.now() * 0.001;
 
-      // Summon the glowing blue butterfly smoothly over to her tap!
       butterfly.customTarget = {
         x: clamp(w.x, -0.82, 0.82),
         y: clamp(w.y + 0.08, -0.78, 0.78),
@@ -1069,8 +1007,6 @@
 
       if (isOverBow(w.x, w.y)) {
         openLetterModal();
-      } else if (soundEngine.enabled) {
-        soundEngine.pluck(587.33 + Math.random() * 200, 0.038, 1.5);
       }
     }
   }
@@ -1108,7 +1044,7 @@
   });
 
   btnLetter.addEventListener("click", openLetterModal);
-  btnAudio.addEventListener("click", () => soundEngine.toggle());
+  btnAudio.addEventListener("click", () => musicPlayer.toggle());
 
   btnSave.addEventListener("click", () => {
     const a = document.createElement("a");
@@ -1125,139 +1061,8 @@
     });
   });
 
-  [letterDialog, studioDialog].forEach((dlg) => {
-    dlg.addEventListener("click", (ev) => {
-      if (ev.target === dlg) dlg.close();
-    });
-  });
-
-  // --- Studio Drawer ---
-  function renderMoodGrid() {
-    moodGrid.innerHTML = "";
-    for (const m of moods) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "palette-option";
-      btn.setAttribute("role", "radio");
-      btn.setAttribute("aria-checked", String(m.id === selectedMoodId));
-
-      const swatches = document.createElement("span");
-      swatches.className = "palette-swatches";
-      for (const hex of m.swatches) {
-        const dot = document.createElement("span");
-        dot.className = "palette-dot";
-        dot.style.background = hex;
-        swatches.appendChild(dot);
-      }
-
-      const nameEl = document.createElement("span");
-      nameEl.className = "palette-name";
-      nameEl.textContent = m.name;
-
-      btn.appendChild(swatches);
-      btn.appendChild(nameEl);
-      btn.addEventListener("click", () => {
-        selectedMoodId = m.id;
-        renderMoodGrid();
-      });
-      moodGrid.appendChild(btn);
-    }
-  }
-
-  async function copyText(text) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      shareLinkOutput.select();
-      return document.execCommand("copy");
-    }
-  }
-
-  function applyConfig(newCfg, fullUrl) {
-    cfg = newCfg;
-    selectedMoodId = cfg.mood.id;
-    document.body.style.setProperty("--accent", cfg.mood.accent);
-    document.body.style.setProperty("--bf-accent", cfg.mood.butterfly_accent);
-
-    heroEyebrowText.textContent = `Bó hoa vẽ bởi tên ${cfg.name}`;
-    heroRecipient.textContent = cfg.recipient;
-    heroSubtitle.textContent = cfg.subtitle;
-    btnZoomLabel.textContent = isMacroZoom ? "Thu nhỏ" : "Soi chữ";
-    letterCrestChar.textContent = (cfg.name || "T").trim().charAt(0).toUpperCase();
-    letterHeading.textContent = cfg.recipient;
-    letterBody.textContent = cfg.letter;
-    letterSignature.textContent = cfg.signature;
-    letterNameTag.textContent = `Dệt từ hàng vạn nét chữ "${cfg.name}"`;
-    document.title = `${cfg.recipient} · Bó hoa kết từ tên ${cfg.name}`;
-    shareLinkOutput.value = fullUrl;
-
-    uploadWordTexture(cfg.name);
-    buildStartSec = performance.now() * 0.001;
-  }
-
-  btnStudio.addEventListener("click", () => {
-    inputName.value = cfg.name;
-    inputRecipient.value = cfg.recipient;
-    inputSignature.value = cfg.signature;
-    inputSubtitle.value = cfg.subtitle;
-    inputLetter.value = cfg.letter;
-    selectedMoodId = cfg.mood.id;
-    renderMoodGrid();
-    if (!studioDialog.open) studioDialog.showModal();
-  });
-
-  btnCopyShare.addEventListener("click", async () => {
-    const ok = await copyText(shareLinkOutput.value);
-    showToast(ok ? "Đã sao chép link gửi người yêu!" : "Hãy chọn và sao chép link phía trên");
-  });
-
-  studioForm.addEventListener("submit", async (ev) => {
-    ev.preventDefault();
-    const payload = {
-      name: inputName.value.trim() || "Thư",
-      recipient: inputRecipient.value.trim(),
-      signature: inputSignature.value.trim(),
-      subtitle: inputSubtitle.value.trim(),
-      letter: inputLetter.value.trim(),
-      mood: selectedMoodId,
-    };
-
-    if (STATIC_MODE) {
-      const updatedCfg = {
-        ...cfg,
-        name: payload.name,
-        recipient: payload.recipient || cfg.recipient,
-        signature: payload.signature || `Vẽ bởi tên ${payload.name}`,
-        subtitle: payload.subtitle || cfg.subtitle,
-        letter: payload.letter || cfg.letter,
-        mood: moodMap[payload.mood] || cfg.mood,
-      };
-      const fullUrl = encodeStaticGiftUrl(payload);
-      applyConfig(updatedCfg, fullUrl);
-      window.history.replaceState({}, "", fullUrl);
-      await copyText(fullUrl);
-      studioDialog.close();
-      showToast("Đã cập nhật bó hoa & sao chép link 24/7 gửi người yêu!");
-      return;
-    }
-
-    try {
-      const res = await fetch("/api/share", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error("share failed");
-      const data = await res.json();
-      applyConfig(data.config, data.full_url);
-      window.history.replaceState({}, "", data.path);
-      await copyText(data.full_url);
-      studioDialog.close();
-      showToast("Đã cập nhật bó hoa & sao chép link tặng!");
-    } catch {
-      showToast("Không thể cập nhật bó hoa, hãy thử lại.");
-    }
+  letterDialog.addEventListener("click", (ev) => {
+    if (ev.target === letterDialog) letterDialog.close();
   });
 
   // --- Boot ---
@@ -1269,6 +1074,8 @@
     cam.targetPanY = cam.panY;
     window.addEventListener("resize", resize);
 
+    musicPlayer.initAutoplay();
+
     if (document.fonts && document.fonts.ready) {
       await Promise.race([
         document.fonts.ready,
@@ -1276,10 +1083,6 @@
       ]);
     }
     uploadWordTexture(cfg.name);
-
-    if (STATIC_MODE) {
-      applyConfig(cfg, window.location.href);
-    }
 
     const particlesUrl = STATIC_MODE ? "./particles.bin" : "/api/particles.bin";
     const butterflyUrl = STATIC_MODE ? "./butterfly.bin" : "/api/butterfly.bin";

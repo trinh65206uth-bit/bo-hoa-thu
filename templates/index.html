@@ -17,10 +17,7 @@
   />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
-<body
-  class="{% if is_gift_link %}is-gift-view{% endif %}"
-  style="--accent: {{ mood.accent }}; --bf-accent: {{ mood.butterfly_accent }};"
->
+<body style="--accent: {{ mood.accent }}; --bf-accent: {{ mood.butterfly_accent }};">
   <main class="cinema-stage">
     <!-- Full-bleed 60 FPS HD Particle-Text WebGL Canvas -->
     <canvas
@@ -29,16 +26,8 @@
       aria-label="Bó hoa ly hồng, hoa hồng và chú bướm xanh phát sáng được dệt từ tên {{ config.name }}"
     ></canvas>
 
-    <!-- Whisper-light Editorial Header (smoothly fades out during macro zoom) -->
-    <header class="cinema-header" id="cinemaHeader">
-      <p class="cinema-eyebrow" id="heroEyebrow">
-        <span class="hairline" aria-hidden="true"></span>
-        <span id="heroEyebrowText">Bó hoa vẽ bởi tên {{ config.name }}</span>
-        <span class="hairline" aria-hidden="true"></span>
-      </p>
-      <h1 class="cinema-title" id="heroRecipient">{{ config.recipient }}</h1>
-      <p class="cinema-sub" id="heroSubtitle">{{ config.subtitle }}</p>
-    </header>
+    <!-- Background Romantic Track (starts cleanly at 00:13) -->
+    <audio id="bgMusic" src="/static/music.m4a#t=13" preload="auto"></audio>
 
     <!-- Subtle Status Toast cleanly anchored above bottom dock -->
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
@@ -70,7 +59,7 @@
         <span class="dock-label">Thiệp tay</span>
       </button>
 
-      <button type="button" class="dock-btn" id="btnAudio" aria-pressed="false" title="Bật hoặc tắt giai điệu hộp nhạc dịu nhẹ">
+      <button type="button" class="dock-btn" id="btnAudio" aria-pressed="false" title="Bật hoặc tạm dừng nhạc nền">
         <svg class="icon-sm" id="iconAudioOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="M11 5.5 6.5 9H3.5v6h3L11 18.5v-13Z" />
           <path stroke-linecap="round" d="m16 9.5 5 5m0-5-5 5" />
@@ -79,7 +68,7 @@
           <path stroke-linecap="round" stroke-linejoin="round" d="M11 5.5 6.5 9H3.5v6h3L11 18.5v-13Z" />
           <path stroke-linecap="round" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />
         </svg>
-        <span class="dock-label" id="btnAudioLabel">Nhạc dịu</span>
+        <span class="dock-label" id="btnAudioLabel">Bật nhạc</span>
       </button>
 
       <button type="button" class="dock-btn" id="btnSave" title="Lưu ảnh bó hoa sắc nét">
@@ -87,16 +76,6 @@
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0-4-4m4 4 4-4M4.5 18.5h15" />
         </svg>
         <span class="dock-label">Lưu ảnh</span>
-      </button>
-
-      <button type="button" class="dock-btn" id="btnStudio" title="Tùy chỉnh tên, màu sắc, bức thư và tạo link gửi người yêu">
-        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9m-15 0h3m-3 6h9m6 0h-3m-12 6h3m3 0h9" />
-          <circle cx="9" cy="6" r="1.75" />
-          <circle cx="15" cy="12" r="1.75" />
-          <circle cx="9" cy="18" r="1.75" />
-        </svg>
-        <span class="dock-label">Tạo link</span>
       </button>
     </nav>
   </main>
@@ -123,72 +102,8 @@
     </article>
   </dialog>
 
-  <!-- Native Modal Dialog: Bouquet Customizer & Share Link Studio -->
-  <dialog id="studioDialog" class="studio-dialog" aria-labelledby="studioHeading">
-    <form class="studio-panel" id="studioForm" method="dialog">
-      <header class="studio-header">
-        <div>
-          <p class="studio-eyebrow">Xưởng dệt hoa từ chữ</p>
-          <h2 class="studio-title" id="studioHeading">Tùy chỉnh &amp; Tạo Link tặng</h2>
-        </div>
-        <button type="button" class="dialog-close" data-close-dialog="studioDialog" aria-label="Đóng bảng tùy chỉnh">
-          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </header>
-
-      <div class="studio-scroll">
-        <div class="field-group">
-          <label class="field-label" for="inputName">Tên dùng để vẽ bó hoa</label>
-          <input class="field-input" id="inputName" name="name" type="text" maxlength="20" value="{{ config.name }}" required />
-          <span class="field-hint">Phóng to hoặc bấm "Soi chữ" để thấy từng cánh hoa ly, hoa hồng và dải nơ đều kết từ tên này.</span>
-        </div>
-
-        <div class="field-row">
-          <div class="field-group">
-            <label class="field-label" for="inputRecipient">Lời chào tiêu đề</label>
-            <input class="field-input" id="inputRecipient" name="recipient" type="text" maxlength="60" value="{{ config.recipient }}" />
-          </div>
-          <div class="field-group">
-            <label class="field-label" for="inputSignature">Chữ ký thiệp</label>
-            <input class="field-input" id="inputSignature" name="signature" type="text" maxlength="60" value="{{ config.signature }}" />
-          </div>
-        </div>
-
-        <div class="field-group">
-          <label class="field-label" for="inputSubtitle">Dòng mô tả nhỏ</label>
-          <input class="field-input" id="inputSubtitle" name="subtitle" type="text" maxlength="120" value="{{ config.subtitle }}" />
-        </div>
-
-        <div class="field-group">
-          <span class="field-label">Sắc màu ánh sáng</span>
-          <div class="palette-grid" id="moodGrid" role="radiogroup" aria-label="Chọn sắc màu bó hoa"></div>
-        </div>
-
-        <div class="field-group">
-          <label class="field-label" for="inputLetter">Nội dung bức thư tay</label>
-          <textarea class="field-textarea" id="inputLetter" name="letter" rows="5" maxlength="1200">{{ config.letter }}</textarea>
-        </div>
-
-        <div class="share-box">
-          <label class="field-label" for="shareLinkOutput">Link gửi người yêu (nhấn vào là mở ngay, không cần cài gì)</label>
-          <div class="share-row">
-            <input class="field-input share-url-input" id="shareLinkOutput" type="text" readonly value="{{ share_url }}" />
-            <button type="button" class="btn-secondary" id="btnCopyShare">Sao chép</button>
-          </div>
-        </div>
-      </div>
-
-      <footer class="studio-footer">
-        <button type="submit" class="btn-primary" id="btnApplyShare">Cập nhật &amp; Sao chép Link gửi ngiu</button>
-      </footer>
-    </form>
-  </dialog>
-
   <script>
     window.__BOUQUET_CONFIG__ = {{ config_json | safe }};
-    window.__MOODS__ = {{ moods_json | safe }};
     window.__TOKEN__ = {{ token | tojson }};
   </script>
   <script src="/static/bouquet.js" defer></script>
