@@ -97,8 +97,8 @@
     fadeRaf: 0,
     syncUI() {
       btnAudio.setAttribute("aria-pressed", String(this.playing));
-      iconAudioOff.hidden = this.playing;
-      iconAudioOn.hidden = !this.playing;
+      iconAudioOff.toggleAttribute("hidden", this.playing);
+      iconAudioOn.toggleAttribute("hidden", !this.playing);
       btnAudioLabel.textContent = this.playing ? "Đang phát" : "Bật nhạc";
     },
     ensureStartOffset() {
