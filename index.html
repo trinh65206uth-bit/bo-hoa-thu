@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Gửi người thương · Bó hoa kết từ tên Thư</title>
-  <meta name="description" content="Mỗi cánh hoa được dệt từ từng nét chữ Thư — Nhấn vào để ngắm bó hoa dệt từ hàng vạn chữ Thư cùng chú bướm xanh phát sáng." />
-  <meta property="og:title" content="Gửi người thương · Bó hoa kết từ tên Thư" />
-  <meta property="og:description" content="Mỗi cánh hoa được dệt từ từng nét chữ Thư — Nhấn vào để ngắm bó hoa dệt từ hàng vạn chữ Thư cùng chú bướm xanh phát sáng." />
+  <title>Bó hoa vẽ bởi tên Thư</title>
+  <meta name="description" content="Nhấn vào để ngắm bó hoa dệt từ hàng vạn nét chữ Thư cùng chú bướm xanh phát sáng." />
+  <meta property="og:title" content="Bó hoa vẽ bởi tên Thư" />
+  <meta property="og:description" content="Nhấn vào để ngắm bó hoa dệt từ hàng vạn nét chữ Thư cùng chú bướm xanh phát sáng." />
   <meta property="og:type" content="website" />
   <meta name="theme-color" content="#000000" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -17,10 +17,7 @@
   />
   <link rel="stylesheet" href="./static/styles.css" />
 </head>
-<body
-  class=""
-  style="--accent: #f7a8c4; --bf-accent: #49d5ff;"
->
+<body style="--accent: #f7a8c4; --bf-accent: #49d5ff;">
   <main class="cinema-stage">
     <!-- Full-bleed 60 FPS HD Particle-Text WebGL Canvas -->
     <canvas
@@ -29,16 +26,8 @@
       aria-label="Bó hoa ly hồng, hoa hồng và chú bướm xanh phát sáng được dệt từ tên Thư"
     ></canvas>
 
-    <!-- Whisper-light Editorial Header (smoothly fades out during macro zoom) -->
-    <header class="cinema-header" id="cinemaHeader">
-      <p class="cinema-eyebrow" id="heroEyebrow">
-        <span class="hairline" aria-hidden="true"></span>
-        <span id="heroEyebrowText">Bó hoa vẽ bởi tên Thư</span>
-        <span class="hairline" aria-hidden="true"></span>
-      </p>
-      <h1 class="cinema-title" id="heroRecipient">Gửi người thương</h1>
-      <p class="cinema-sub" id="heroSubtitle">Mỗi cánh hoa được dệt từ từng nét chữ Thư</p>
-    </header>
+    <!-- Background Romantic Track (starts cleanly at 00:13) -->
+    <audio id="bgMusic" src="./static/music.m4a#t=13" preload="auto"></audio>
 
     <!-- Subtle Status Toast cleanly anchored above bottom dock -->
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
@@ -70,7 +59,7 @@
         <span class="dock-label">Thiệp tay</span>
       </button>
 
-      <button type="button" class="dock-btn" id="btnAudio" aria-pressed="false" title="Bật hoặc tắt giai điệu hộp nhạc dịu nhẹ">
+      <button type="button" class="dock-btn" id="btnAudio" aria-pressed="false" title="Bật hoặc tạm dừng nhạc nền">
         <svg class="icon-sm" id="iconAudioOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="M11 5.5 6.5 9H3.5v6h3L11 18.5v-13Z" />
           <path stroke-linecap="round" d="m16 9.5 5 5m0-5-5 5" />
@@ -79,7 +68,7 @@
           <path stroke-linecap="round" stroke-linejoin="round" d="M11 5.5 6.5 9H3.5v6h3L11 18.5v-13Z" />
           <path stroke-linecap="round" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />
         </svg>
-        <span class="dock-label" id="btnAudioLabel">Nhạc dịu</span>
+        <span class="dock-label" id="btnAudioLabel">Bật nhạc</span>
       </button>
 
       <button type="button" class="dock-btn" id="btnSave" title="Lưu ảnh bó hoa sắc nét">
@@ -87,16 +76,6 @@
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0-4-4m4 4 4-4M4.5 18.5h15" />
         </svg>
         <span class="dock-label">Lưu ảnh</span>
-      </button>
-
-      <button type="button" class="dock-btn" id="btnStudio" title="Tùy chỉnh tên, màu sắc, bức thư và tạo link gửi người yêu">
-        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9m-15 0h3m-3 6h9m6 0h-3m-12 6h3m3 0h9" />
-          <circle cx="9" cy="6" r="1.75" />
-          <circle cx="15" cy="12" r="1.75" />
-          <circle cx="9" cy="18" r="1.75" />
-        </svg>
-        <span class="dock-label">Tạo link</span>
       </button>
     </nav>
   </main>
@@ -125,76 +104,10 @@ Hãy thử phóng to vào từng cánh hoa ly hay từng đóa hồng nhỏ — 
     </article>
   </dialog>
 
-  <!-- Native Modal Dialog: Bouquet Customizer & Share Link Studio -->
-  <dialog id="studioDialog" class="studio-dialog" aria-labelledby="studioHeading">
-    <form class="studio-panel" id="studioForm" method="dialog">
-      <header class="studio-header">
-        <div>
-          <p class="studio-eyebrow">Xưởng dệt hoa từ chữ</p>
-          <h2 class="studio-title" id="studioHeading">Tùy chỉnh &amp; Tạo Link tặng</h2>
-        </div>
-        <button type="button" class="dialog-close" data-close-dialog="studioDialog" aria-label="Đóng bảng tùy chỉnh">
-          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </header>
-
-      <div class="studio-scroll">
-        <div class="field-group">
-          <label class="field-label" for="inputName">Tên dùng để vẽ bó hoa</label>
-          <input class="field-input" id="inputName" name="name" type="text" maxlength="20" value="Thư" required />
-          <span class="field-hint">Phóng to hoặc bấm "Soi chữ" để thấy từng cánh hoa ly, hoa hồng và dải nơ đều kết từ tên này.</span>
-        </div>
-
-        <div class="field-row">
-          <div class="field-group">
-            <label class="field-label" for="inputRecipient">Lời chào tiêu đề</label>
-            <input class="field-input" id="inputRecipient" name="recipient" type="text" maxlength="60" value="Gửi người thương" />
-          </div>
-          <div class="field-group">
-            <label class="field-label" for="inputSignature">Chữ ký thiệp</label>
-            <input class="field-input" id="inputSignature" name="signature" type="text" maxlength="60" value="Vẽ bởi tên Thư" />
-          </div>
-        </div>
-
-        <div class="field-group">
-          <label class="field-label" for="inputSubtitle">Dòng mô tả nhỏ</label>
-          <input class="field-input" id="inputSubtitle" name="subtitle" type="text" maxlength="120" value="Mỗi cánh hoa được dệt từ từng nét chữ Thư" />
-        </div>
-
-        <div class="field-group">
-          <span class="field-label">Sắc màu ánh sáng</span>
-          <div class="palette-grid" id="moodGrid" role="radiogroup" aria-label="Chọn sắc màu bó hoa"></div>
-        </div>
-
-        <div class="field-group">
-          <label class="field-label" for="inputLetter">Nội dung bức thư tay</label>
-          <textarea class="field-textarea" id="inputLetter" name="letter" rows="5" maxlength="1200">Giữa bầu trời đêm tĩnh lặng, anh gói ghém hàng vạn nét chữ mang tên thương nhớ để dệt nên một bó hoa không bao giờ tàn dành riêng cho em.
-
-Hãy thử phóng to vào từng cánh hoa ly hay từng đóa hồng nhỏ — em sẽ thấy mọi đường nét dịu dàng nhất đều được viết nên từ chính cái tên ấy, cùng chú bướm xanh mang theo thật nhiều bình yên và yêu thương gửi tới em.</textarea>
-        </div>
-
-        <div class="share-box">
-          <label class="field-label" for="shareLinkOutput">Link gửi người yêu (nhấn vào là mở ngay, không cần cài gì)</label>
-          <div class="share-row">
-            <input class="field-input share-url-input" id="shareLinkOutput" type="text" readonly value="" />
-            <button type="button" class="btn-secondary" id="btnCopyShare">Sao chép</button>
-          </div>
-        </div>
-      </div>
-
-      <footer class="studio-footer">
-        <button type="submit" class="btn-primary" id="btnApplyShare">Cập nhật &amp; Sao chép Link gửi ngiu</button>
-      </footer>
-    </form>
-  </dialog>
-
   <script>
     window.__STATIC_MODE__ = true;
     window.__MOOD_MAP__ = {"original": {"id": "original", "name": "Ly Hồng & Bướm Xanh (Bản gốc)", "hue_shift": 0.0, "sat_scale": 1.12, "val_scale": 1.05, "butterfly_hue": 0.0, "accent": "#f7a8c4", "butterfly_accent": "#49d5ff", "swatches": ["#e83a84", "#f497b6", "#d8be98", "#35c8ff"]}, "velvet_ruby": {"id": "velvet_ruby", "name": "Hồng Nhung & Bướm Vàng", "hue_shift": -0.045, "sat_scale": 1.18, "val_scale": 1.03, "butterfly_hue": -0.46, "accent": "#f2b885", "butterfly_accent": "#ffd36e", "swatches": ["#c92045", "#e86a7a", "#f2c38f", "#ffcf66"]}, "moonlight_lilac": {"id": "moonlight_lilac", "name": "Oải Hương Ánh Trăng", "hue_shift": -0.16, "sat_scale": 0.98, "val_scale": 1.08, "butterfly_hue": 0.04, "accent": "#d3b8ff", "butterfly_accent": "#76e3ff", "swatches": ["#9a5be0", "#cfa8f7", "#e6d9f5", "#6be0ff"]}, "sakura_dream": {"id": "sakura_dream", "name": "Anh Đào Sương Mai", "hue_shift": 0.02, "sat_scale": 0.9, "val_scale": 1.14, "butterfly_hue": 0.07, "accent": "#ffc6d9", "butterfly_accent": "#8ad8ff", "swatches": ["#f58db2", "#ffc4d8", "#f7e5d7", "#80d2ff"]}};
     window.__BOUQUET_CONFIG__ = {"name": "Thư", "recipient": "Gửi người thương", "subtitle": "Mỗi cánh hoa được dệt từ từng nét chữ Thư", "signature": "Vẽ bởi tên Thư", "letter": "Giữa bầu trời đêm tĩnh lặng, anh gói ghém hàng vạn nét chữ mang tên thương nhớ để dệt nên một bó hoa không bao giờ tàn dành riêng cho em.\n\nHãy thử phóng to vào từng cánh hoa ly hay từng đóa hồng nhỏ — em sẽ thấy mọi đường nét dịu dàng nhất đều được viết nên từ chính cái tên ấy, cùng chú bướm xanh mang theo thật nhiều bình yên và yêu thương gửi tới em.", "mood": {"id": "original", "name": "Ly Hồng & Bướm Xanh (Bản gốc)", "hue_shift": 0.0, "sat_scale": 1.12, "val_scale": 1.05, "butterfly_hue": 0.0, "accent": "#f7a8c4", "butterfly_accent": "#49d5ff", "swatches": ["#e83a84", "#f497b6", "#d8be98", "#35c8ff"]}, "bow": {"x": 0.0, "y": -0.37, "r": 0.14}};
-    window.__MOODS__ = [{"id": "original", "name": "Ly Hồng & Bướm Xanh (Bản gốc)", "swatches": ["#e83a84", "#f497b6", "#d8be98", "#35c8ff"]}, {"id": "velvet_ruby", "name": "Hồng Nhung & Bướm Vàng", "swatches": ["#c92045", "#e86a7a", "#f2c38f", "#ffcf66"]}, {"id": "moonlight_lilac", "name": "Oải Hương Ánh Trăng", "swatches": ["#9a5be0", "#cfa8f7", "#e6d9f5", "#6be0ff"]}, {"id": "sakura_dream", "name": "Anh Đào Sương Mai", "swatches": ["#f58db2", "#ffc4d8", "#f7e5d7", "#80d2ff"]}];
     window.__TOKEN__ = "thu";
   </script>
   <script src="./static/bouquet.js" defer></script>
